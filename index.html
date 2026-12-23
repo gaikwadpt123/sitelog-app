@@ -521,6 +521,14 @@
       return s;
     }
 
+    function getDirectDriveImg(url) {
+      if (!url) return "";
+      const s = String(url).trim();
+      if (s.startsWith("data:image")) return s;
+      const match = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/id=([a-zA-Z0-9_-]+)/);
+      return match ? `https://lh3.googleusercontent.com/d/${match[1]}` : s;
+    }
+
     function getLastMeterForMachine(machine, excludeId = "") {
       let latest = null;
       const filtered = entries.filter(e => e.machine === machine && e.id !== excludeId);
@@ -824,12 +832,12 @@
       (e.slots || []).forEach(s => addTimeSlot(s));
       if (e.beforePhoto) {
         photoState.before = e.beforePhoto;
-        document.getElementById("previewBefore").src = e.beforePhoto;
+        document.getElementById("previewBefore").src = getDirectDriveImg(e.beforePhoto);
         document.getElementById("previewBeforeWrap").classList.remove("hidden");
       } else clearPhoto('before');
       if (e.afterPhoto) {
         photoState.after = e.afterPhoto;
-        document.getElementById("previewAfter").src = e.afterPhoto;
+        document.getElementById("previewAfter").src = getDirectDriveImg(e.afterPhoto);
         document.getElementById("previewAfterWrap").classList.remove("hidden");
       } else clearPhoto('after');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -950,8 +958,8 @@
 
             ${(e.beforePhoto || e.afterPhoto) ? `
               <div class="flex gap-2 pt-1">
-                ${e.beforePhoto ? `<img src="${e.beforePhoto}" onclick="openLightbox('${e.beforePhoto}')" class="w-20 h-16 object-cover rounded border border-slate-300 cursor-pointer" title="Before" />` : ''}
-                ${e.afterPhoto ? `<img src="${e.afterPhoto}" onclick="openLightbox('${e.afterPhoto}')" class="w-20 h-16 object-cover rounded border border-slate-300 cursor-pointer" title="After" />` : ''}
+                ${e.beforePhoto ? `<img src="${getDirectDriveImg(e.beforePhoto)}" onclick="openLightbox(this.src)" class="w-20 h-16 object-cover rounded border border-slate-300 cursor-pointer" title="Before" />` : ''}
+                ${e.afterPhoto ? `<img src="${getDirectDriveImg(e.afterPhoto)}" onclick="openLightbox(this.src)" class="w-20 h-16 object-cover rounded border border-slate-300 cursor-pointer" title="After" />` : ''}
               </div>` : ''}
 
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1120,10 +1128,11 @@
         // Before
         s.addText("BEFORE WORK / कामापूर्वी", { x: 0.4, y: 1.05, w: 4.4, h: 0.3, fontSize: 12, bold: true, color: "B45309", align: "center" });
         s.addShape(pptx.ShapeType.rect, { x: 0.4, y: 1.4, w: 4.4, h: 3.6, fill: { color: "FFFFFF" }, line: { color: "CBD5E1", pt: 1 } });
-        if (e.beforePhoto && e.beforePhoto.startsWith("data:image")) {
-          s.addImage({ data: e.beforePhoto, x: 0.5, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
-        } else if (e.beforePhoto) {
-          s.addText("Photo link saved in Google Drive:\n" + e.beforePhoto, { x: 0.5, y: 2.5, w: 4.2, h: 1.2, fontSize: 10, color: "2563EB", align: "center" });
+        const beforeSrc = getDirectDriveImg(e.beforePhoto);
+        if (beforeSrc && beforeSrc.startsWith("data:image")) {
+          s.addImage({ data: beforeSrc, x: 0.5, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
+        } else if (beforeSrc) {
+          s.addImage({ path: beforeSrc, x: 0.5, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
         } else {
           s.addText("No Before Photo", { x: 0.5, y: 2.8, w: 4.2, h: 0.5, fontSize: 12, color: "94A3B8", align: "center" });
         }
@@ -1131,10 +1140,11 @@
         // After
         s.addText("AFTER WORK / कामानंतर", { x: 5.2, y: 1.05, w: 4.4, h: 0.3, fontSize: 12, bold: true, color: "166534", align: "center" });
         s.addShape(pptx.ShapeType.rect, { x: 5.2, y: 1.4, w: 4.4, h: 3.6, fill: { color: "FFFFFF" }, line: { color: "CBD5E1", pt: 1 } });
-        if (e.afterPhoto && e.afterPhoto.startsWith("data:image")) {
-          s.addImage({ data: e.afterPhoto, x: 5.3, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
-        } else if (e.afterPhoto) {
-          s.addText("Photo link saved in Google Drive:\n" + e.afterPhoto, { x: 5.3, y: 2.5, w: 4.2, h: 1.2, fontSize: 10, color: "2563EB", align: "center" });
+        const afterSrc = getDirectDriveImg(e.afterPhoto);
+        if (afterSrc && afterSrc.startsWith("data:image")) {
+          s.addImage({ data: afterSrc, x: 5.3, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
+        } else if (afterSrc) {
+          s.addImage({ path: afterSrc, x: 5.3, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
         } else {
           s.addText("No After Photo", { x: 5.3, y: 2.8, w: 4.2, h: 0.5, fontSize: 12, color: "94A3B8", align: "center" });
         }
