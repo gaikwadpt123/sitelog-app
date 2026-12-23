@@ -1,81 +1,1218 @@
-SiteLog
-Machinery Operator App
-Operator Mode
-EN मराठी
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SiteLog - Machinery Operator App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <style>
+    @media print {
+      @page { size: landscape; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .report-container { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+      table { font-size: 9px !important; width: 100% !important; border-collapse: collapse !important; }
+      th, td { border: 1px solid #334155 !important; padding: 3px 4px !important; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans min-h-screen pb-16">
 
+  <!-- Header -->
+  <header class="bg-slate-800 text-white shadow-md sticky top-0 z-40 no-print">
+    <div class="max-w-5xl mx-auto px-3 py-3 flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2">
+        <div class="bg-amber-600 text-white font-bold px-2.5 py-1 rounded text-sm tracking-wide">SL</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight" data-i18n="appTitle">SiteLog</h1>
+          <div class="flex items-center gap-2 text-[11px] text-slate-300">
+            <span id="syncStatusDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="syncStatusText">Checking sync...</span>
+          </div>
+        </div>
+      </div>
 
-Admin Mode Active — Full Report & Validation Access
-Change PIN Exit Admin
-Log Entry All Entries 0 Weekly Report
+      <div class="flex items-center gap-2">
+        <!-- Sync Button -->
+        <button id="btnSync" onclick="fetchEntries()" title="Sync with Google Sheet"
+          class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-2.5 py-1.5 rounded border border-slate-600 flex items-center gap-1">
+          <span>↻</span>
+          <span class="hidden sm:inline" data-i18n="syncBtn">Sync</span>
+        </button>
 
-Editing saved entry
-Cancel Edit
+        <!-- Language Toggle -->
+        <div class="flex rounded overflow-hidden border border-slate-600 text-xs font-semibold">
+          <button id="langEn" onclick="setLang('en')" class="px-2.5 py-1.5 bg-amber-600 text-white">EN</button>
+          <button id="langMr" onclick="setLang('mr')" class="px-2.5 py-1.5 bg-slate-700 text-slate-200">मराठी</button>
+        </div>
 
+        <!-- Role Toggle -->
+        <button id="btnRole" onclick="handleRoleButton()"
+          class="bg-slate-700 hover:bg-slate-600 border border-slate-500 text-xs font-semibold px-2.5 py-1.5 rounded flex items-center gap-1">
+          <span id="roleIcon">👷</span>
+          <span id="roleLabel">Operator</span>
+        </button>
+      </div>
+    </div>
 
-Daily Operator Log
-Fill machine, site, date, time slots, fuel, work type & photos.
-Multi-Slot Enabled
+    <!-- Navigation Tabs -->
+    <nav class="bg-slate-900 border-t border-slate-700">
+      <div class="max-w-5xl mx-auto px-2 flex">
+        <button onclick="switchTab('entry')" id="tabEntry"
+          class="flex-1 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-amber-500 text-amber-400">
+          <span data-i18n="tabEntry">Log Entry</span>
+        </button>
+        <button onclick="switchTab('all')" id="tabAll"
+          class="flex-1 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
+          <span data-i18n="tabAll">All Entries</span>
+          <span id="entryCountBadge" class="ml-1 bg-slate-700 text-slate-200 text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('report')" id="tabReport"
+          class="hidden flex-1 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white">
+          <span data-i18n="tabReport">Weekly Report</span>
+        </button>
+      </div>
+    </nav>
+  </header>
 
-Machine Name * -- Select Machine --
-Operator Name * -- Select Operator --
+  <!-- Admin Bar -->
+  <div id="adminBar" class="hidden bg-amber-50 border-b border-amber-300 text-amber-900 no-print">
+    <div class="max-w-5xl mx-auto px-3 py-2 flex items-center justify-between flex-wrap gap-2 text-xs">
+      <div class="font-semibold flex items-center gap-1.5">
+        <span>🛡️</span>
+        <span data-i18n="adminActive">Admin Mode Active</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openChangePinModal()" class="underline font-semibold hover:text-amber-700" data-i18n="changePin">Change PIN</button>
+        <button onclick="logoutAdmin()" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded font-semibold" data-i18n="exitAdmin">Exit Admin</button>
+      </div>
+    </div>
+  </div>
 
-Name of Site *
-Date *
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-3 py-4">
 
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold text-white bg-slate-800 max-w-sm text-center no-print"></div>
 
-Time Slots & Meter Readings
-Each slot chains automatically from the previous ending meter.
-+ Add Time Slot
-Total Day Hours 0 hrs
+    <!-- ===================== TAB 1: LOG ENTRY ===================== -->
+    <section id="viewEntry" class="space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-2">
+          <h2 class="text-base font-bold text-slate-800" id="formTitle" data-i18n="formTitleNew">New Daily Work Log</h2>
+          <button type="button" id="btnCancelEdit" onclick="resetForm()" class="hidden text-xs text-red-600 font-semibold underline" data-i18n="cancelEdit">Cancel Edit</button>
+        </div>
 
+        <form id="logForm" onsubmit="handleSubmit(event)" class="space-y-4">
+          <input type="hidden" id="editEntryId" value="" />
 
-Validation Error — Cannot Submit
+          <!-- Date, Machine, Operator, Site -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="lblDate">Date *</label>
+              <input type="date" id="inpDate" required
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+            </div>
 
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="lblMachine">Machine Name *</label>
+              <select id="inpMachine" required onchange="onMachineChange()"
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <option value="">-- Select Machine --</option>
+              </select>
+              <p id="lastMeterHint" class="text-[11px] text-amber-700 font-semibold mt-1 hidden"></p>
+            </div>
 
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="lblOperator">Operator Name *</label>
+              <select id="inpOperator" required
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <option value="">-- Select Operator --</option>
+              </select>
+            </div>
 
-Fuel Entries
-Optional / ऐच्छिक
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="lblSite">Name of Site *</label>
+              <input type="text" id="inpSite" required placeholder="e.g. Canal Sector A"
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+            </div>
+          </div>
 
-Fuel Quantity Received (Liters)
-Meter Reading at Time of Refuel
+          <!-- Multiple Time Slots -->
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-slate-800" data-i18n="lblTimeSlots">Time Slots & Meter Readings *</h3>
+              <button type="button" onclick="addTimeSlot()"
+                class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">
+                + <span data-i18n="addSlotBtn">Add Time Slot</span>
+              </button>
+            </div>
+            <div id="slotsContainer" class="space-y-3"></div>
+            <div class="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between text-sm">
+              <span class="font-semibold text-slate-600" data-i18n="dailyTotalHrs">Total Daily Hours:</span>
+              <span id="dailyTotalDisplay" class="font-bold text-slate-900">0.0 hrs</span>
+            </div>
+            <div id="validationErrorBox" class="hidden mt-2 bg-red-50 border border-red-300 text-red-700 text-xs rounded-lg p-2.5 font-semibold"></div>
+          </div>
 
-Whole Day Work / संपूर्ण दिवसाचे काम *
-Enter total work quantity for the whole day (not per time slot).
--- Select Type of Work / कामाचा प्रकार निवडा -- 1. Desilting & Devegetation / गाळ आणि झाडे झुडपे काढणे 2. Only Devegetation / फक्त झाडे झुडपे काढणे 3. Filling (Murum in Tipper) / भराव (टिप्पर मध्ये मुरूम भरणे) 4. Leveling / Grading / हवारी करणे 5. Silt & Murum Transport / गाळ आणि मुरूम वाहतूक करणे
+          <!-- Whole Day Fuel Entries (Optional) -->
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+            <h3 class="text-sm font-bold text-slate-800 mb-2" data-i18n="lblFuelSection">Fuel Entry — Whole Day (Optional)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lblFuelQty">Fuel Quantity Received (Liters)</label>
+                <input type="number" step="0.01" id="inpFuelQty" placeholder="Optional"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lblRefuelMeter">Meter Reading at Time of Refuel</label>
+                <input type="number" step="0.1" id="inpRefuelMeter" placeholder="Optional"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+              </div>
+            </div>
+          </div>
 
-No additional measurement required / अतिरिक्त मोजमाप आवश्यक नाही.
+          <!-- Whole Day Work Type -->
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+            <h3 class="text-sm font-bold text-slate-800 mb-2" data-i18n="lblWorkSection">Whole Day Work Type</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lblWorkType">Select Work Type</label>
+                <select id="inpWorkType" onchange="onWorkTypeChange()"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                  <option value="">-- Select Work Type --</option>
+                </select>
+              </div>
+              <div id="workDetailWrap" class="hidden">
+                <label id="lblWorkDetail" class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
+                <input type="number" step="0.01" id="inpWorkDetail"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+              </div>
+              <p id="workTypeNoQtyNote" class="hidden text-xs text-slate-500 italic" data-i18n="noQtyNote">No additional quantity required for this work type.</p>
+            </div>
+          </div>
 
-Before Work Photo Take / Upload Before Photo
-×
-After Work Photo Take / Upload After Photo
-×
-Submit Entry
+          <!-- Before & After Photos -->
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+            <h3 class="text-sm font-bold text-slate-800 mb-2" data-i18n="lblPhotosSection">Before & After Work Photos</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-white border border-dashed border-slate-300 rounded-lg p-3 text-center">
+                <label class="block text-xs font-bold text-slate-700 mb-2" data-i18n="lblBeforePhoto">Before Work Photo</label>
+                <input type="file" accept="image/*" capture="environment" id="inpBeforePhoto" onchange="handlePhotoUpload(event, 'before')" class="text-xs w-full" />
+                <div id="previewBeforeWrap" class="mt-2 hidden">
+                  <img id="previewBefore" class="max-h-40 mx-auto rounded border border-slate-200 object-cover" />
+                  <button type="button" onclick="clearPhoto('before')" class="mt-1 text-xs text-red-600 underline" data-i18n="removePhoto">Remove</button>
+                </div>
+              </div>
+              <div class="bg-white border border-dashed border-slate-300 rounded-lg p-3 text-center">
+                <label class="block text-xs font-bold text-slate-700 mb-2" data-i18n="lblAfterPhoto">After Work Photo</label>
+                <input type="file" accept="image/*" capture="environment" id="inpAfterPhoto" onchange="handlePhotoUpload(event, 'after')" class="text-xs w-full" />
+                <div id="previewAfterWrap" class="mt-2 hidden">
+                  <img id="previewAfter" class="max-h-40 mx-auto rounded border border-slate-200 object-cover" />
+                  <button type="button" onclick="clearPhoto('after')" class="mt-1 text-xs text-red-600 underline" data-i18n="removePhoto">Remove</button>
+                </div>
+              </div>
+            </div>
+          </div>
 
-All Saved Entries
-Tap any photo thumbnail to enlarge. Validated entries are locked for operators.
-Reset Demo Data
+          <button type="submit" id="btnSubmit"
+            class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 rounded-xl shadow text-sm flex items-center justify-center gap-2">
+            <span data-i18n="submitBtn">Submit Entry</span>
+          </button>
+        </form>
+      </div>
+    </section>
 
+    <!-- ===================== TAB 2: ALL ENTRIES ===================== -->
+    <section id="viewAll" class="hidden space-y-3">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-col sm:flex-row gap-2">
+        <input type="text" id="filterSearch" oninput="renderAllEntries()" placeholder="Search site, operator, machine..."
+          class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+        <input type="date" id="filterDate" onchange="renderAllEntries()"
+          class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+        <button onclick="clearFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg" data-i18n="clearBtn">Clear</button>
+      </div>
+      <div id="allEntriesList" class="space-y-3"></div>
+    </section>
 
-Machinery Report
-Date: 28.12.2026 to 03.01.2027
-Validate All in Date Range Export CSV (Excel) Download Photo PPT (.pptx) Print / PDF
+    <!-- ===================== TAB 3: WEEKLY REPORT (ADMIN ONLY) ===================== -->
+    <section id="viewReport" class="hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3 no-print">
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1" data-i18n="fromDate">From Date</label>
+            <input type="date" id="repFrom" onchange="renderReport()"
+              class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1" data-i18n="toDate">To Date</label>
+            <input type="date" id="repTo" onchange="renderReport()"
+              class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <button onclick="showAllReportDates()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg" data-i18n="showAllDates">Show All Dates</button>
+        </div>
 
-From Date
-To Date
-Show All Dates
+        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+          <button onclick="validateAllInRange()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1">
+            <span>🔒</span> <span data-i18n="validateAllBtn">Validate All in Date Range</span>
+          </button>
+          <button onclick="exportCSV()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-lg">
+            ⬇ <span data-i18n="exportCsvBtn">Export CSV (Excel)</span>
+          </button>
+          <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-lg">
+            🖨 <span data-i18n="printPdfBtn">Print / PDF</span>
+          </button>
+          <button onclick="downloadPhotoPPT()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
+            📊 <span data-i18n="downloadPptBtn">Download Photo PPT (.pptx)</span>
+          </button>
+        </div>
+      </div>
 
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 report-container overflow-x-auto">
+        <div class="mb-3">
+          <h2 class="text-lg font-bold text-slate-900" data-i18n="reportTitle">Weekly Machinery Report</h2>
+          <p id="reportRangeLabel" class="text-xs text-slate-600"></p>
+        </div>
+        <div id="reportTableWrap"></div>
+      </div>
+    </section>
 
-Admin Login  ×
-Enter your 4-digit Admin PIN to unlock the Weekly Report and Validate / Lock controls. (Default PIN: 1234)
-4-Digit PIN
-Incorrect PIN. Please try again.
-Unlock Admin Mode
+  </main>
 
+  <!-- PIN Modal -->
+  <div id="pinModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-xs w-full p-5 space-y-3">
+      <h3 class="text-base font-bold text-slate-900" data-i18n="enterPinTitle">Enter Admin PIN</h3>
+      <input type="password" inputmode="numeric" maxlength="4" id="pinInput" placeholder="••••"
+        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-center text-xl tracking-widest focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+      <p id="pinError" class="text-xs text-red-600 font-semibold hidden"></p>
+      <div class="flex gap-2">
+        <button onclick="closePinModal()" class="flex-1 bg-slate-200 text-slate-800 py-2 rounded-lg text-sm font-semibold" data-i18n="cancelBtn">Cancel</button>
+        <button onclick="verifyPin()" class="flex-1 bg-amber-600 text-white py-2 rounded-lg text-sm font-bold" data-i18n="unlockBtn">Unlock</button>
+      </div>
+    </div>
+  </div>
 
-Change Admin PIN ×
-Set a new 4-digit PIN for Admin Mode. Saved on this device.
-New 4-Digit PIN
-Save New PIN
+  <!-- Change PIN Modal -->
+  <div id="changePinModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-xs w-full p-5 space-y-3">
+      <h3 class="text-base font-bold text-slate-900" data-i18n="changePinTitle">Change Admin PIN</h3>
+      <input type="password" inputmode="numeric" maxlength="4" id="newPinInput" placeholder="New 4-digit PIN"
+        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-center text-lg tracking-widest focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+      <div class="flex gap-2">
+        <button onclick="document.getElementById('changePinModal').classList.add('hidden')" class="flex-1 bg-slate-200 text-slate-800 py-2 rounded-lg text-sm font-semibold" data-i18n="cancelBtn">Cancel</button>
+        <button onclick="saveNewPin()" class="flex-1 bg-slate-800 text-white py-2 rounded-lg text-sm font-bold" data-i18n="saveBtn">Save</button>
+      </div>
+    </div>
+  </div>
 
+  <!-- Lightbox Modal -->
+  <div id="lightboxModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4 no-print">
+    <img id="lightboxImg" class="max-w-full max-h-[90vh] rounded shadow-2xl" />
+  </div>
 
-Photo Preview ×
+  <script>
+    // ========================================================
+    // CONFIGURATION: Google Apps Script Web App URL (Connected)
+    // ========================================================
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwjbm2ZFIL7xBxRtU4HGdb1pV0WoAEK8WnDyfyUCAPgpKa5bXrzm354PJCPTZdvAlHV/exec";
+    const STORAGE_KEY = "sitelog_entries_v3";
+    const PIN_KEY = "sitelog_admin_pin";
+
+    const MACHINES = [
+      "JCB JS140 Excavator No.2480214.",
+      "JCB JS140 Excavator No.2480222.",
+      "JCB JS81 Excavator No.2426860.",
+      "JCB JS81 Excavator No.2426864.",
+      "JCB JS81 Excavator No.2426877.",
+      "BEML BD50 Dozer No.14157.",
+      "Eicher Tipper Pro5016T No.4417.",
+      "Eicher Tipper Pro5016T No.4418.",
+      "Mahindra Bolero Maxx Truck No.MH12RN1277.",
+      "Mahindra Bolero Camper No.MH12RR1012."
+    ];
+
+    const OPERATORS = [
+      "Premchand kumar Mahto",
+      "Hemlal kumar Mahto",
+      "Shreekant Sarjerav Pawar",
+      "Ashok Mahto",
+      "Sunil kumar Mahto",
+      "Rajaram Kumbhar",
+      "Sandip Maske",
+      "Ganesh Jadhav",
+      "Kishor Jadhav",
+      "Sumit Zende",
+      "Vinayak Jadhav",
+      "Satish Patil",
+      "Swapnil Pharne"
+    ];
+
+    const WORK_TYPES = [
+      { code: "1", en: "1. Silt & Vegetation Removal", mr: "1. गाळ आणि झाडे झुडपे काढणे.", unitEn: "Length of Canal (m)", unitMr: "कालव्याची लांबी (मीटर)", unitShort: "m" },
+      { code: "2", en: "2. Vegetation Removal Only", mr: "2. फक्त झाडे झुडपे काढणे.", unitEn: "Area of Devegetation (sq.m)", unitMr: "झाडे झुडपे काढण्याचे क्षेत्र (चौ.मी.)", unitShort: "sq.m" },
+      { code: "3", en: "3. Filling (Loading Murum in Tipper)", mr: "3. भराव ( टिप्पर मध्ये मुरूम भरणे).", unitEn: "No. of Trips Filled", unitMr: "भरलेल्या टिप्परच्या फेऱ्या", unitShort: "trips" },
+      { code: "4", en: "4. Leveling / Grading", mr: "4. हवारी करणे.", unitEn: "", unitMr: "", unitShort: "" },
+      { code: "5", en: "5. Silt & Murum Transport", mr: "5. गाळ आणि मुरूम वाहतूक करणे.", unitEn: "No. of Trips", unitMr: "एकूण फेऱ्या", unitShort: "trips" }
+    ];
+
+    const I18N = {
+      en: {
+        appTitle: "SiteLog", syncBtn: "Sync", tabEntry: "Log Entry", tabAll: "All Entries", tabReport: "Weekly Report",
+        adminActive: "Admin Mode Active", changePin: "Change PIN", exitAdmin: "Exit Admin",
+        formTitleNew: "New Daily Work Log", formTitleEdit: "Edit Work Log", cancelEdit: "Cancel Edit",
+        lblDate: "Date *", lblMachine: "Machine Name *", lblOperator: "Operator Name *", lblSite: "Name of Site *",
+        lblTimeSlots: "Time Slots & Meter Readings *", addSlotBtn: "Add Time Slot", dailyTotalHrs: "Total Daily Hours:",
+        lblFuelSection: "Fuel Entry — Whole Day (Optional)", lblFuelQty: "Fuel Quantity Received (Liters)", lblRefuelMeter: "Meter Reading at Time of Refuel",
+        lblWorkSection: "Whole Day Work Type", lblWorkType: "Select Work Type", noQtyNote: "No additional quantity required for this work type.",
+        lblPhotosSection: "Before & After Work Photos", lblBeforePhoto: "Before Work Photo", lblAfterPhoto: "After Work Photo",
+        removePhoto: "Remove", submitBtn: "Submit Entry", clearBtn: "Clear",
+        fromDate: "From Date", toDate: "To Date", showAllDates: "Show All Dates",
+        validateAllBtn: "Validate All in Date Range", exportCsvBtn: "Export CSV (Excel)", printPdfBtn: "Print / PDF", downloadPptBtn: "Download Photo PPT (.pptx)",
+        reportTitle: "Weekly Machinery Report", enterPinTitle: "Enter Admin PIN", cancelBtn: "Cancel", unlockBtn: "Unlock",
+        changePinTitle: "Change Admin PIN", saveBtn: "Save"
+      },
+      mr: {
+        appTitle: "साईटलॉग", syncBtn: "सिंक", tabEntry: "नवीन नोंद", tabAll: "सर्व नोंदी", tabReport: "साप्ताहिक अहवाल",
+        adminActive: "अ‍ॅडमिन मोड सुरू", changePin: "पिन बदला", exitAdmin: "बाहेर पडा",
+        formTitleNew: "नवीन दैनंदिन काम नोंद", formTitleEdit: "नोंद दुरुस्त करा", cancelEdit: "रद्द करा",
+        lblDate: "दिनांक *", lblMachine: "मशीनचे नाव *", lblOperator: "ऑपरेटरचे नाव *", lblSite: "कामाचे ठिकाण (साईट) *",
+        lblTimeSlots: "वेळ व मीटर रीडिंग *", addSlotBtn: "अजून वेळ जोडा", dailyTotalHrs: "एकूण तास:",
+        lblFuelSection: "डिझेल नोंद — संपूर्ण दिवस (ऐच्छिक)", lblFuelQty: "घेतलेले डिझेल (लिटर)", lblRefuelMeter: "डिझेल भरताना मीटर रीडिंग",
+        lblWorkSection: "संपूर्ण दिवसाचे काम", lblWorkType: "कामाचा प्रकार निवडा", noQtyNote: "या कामासाठी अतिरिक्त मोजमाप आवश्यक नाही.",
+        lblPhotosSection: "कामापूर्वी व कामानंतरचे फोटो", lblBeforePhoto: "कामापूर्वीचा फोटो", lblAfterPhoto: "कामानंतरचा फोटो",
+        removePhoto: "काढा", submitBtn: "नोंद जतन करा", clearBtn: "साफ करा",
+        fromDate: "या तारखेपासून", toDate: "या तारखेपर्यंत", showAllDates: "सर्व तारखा",
+        validateAllBtn: "या कालावधीतील सर्व नोंदी लॉक करा", exportCsvBtn: "CSV (Excel) डाउनलोड", printPdfBtn: "प्रिंट / PDF", downloadPptBtn: "फोटो PPT डाउनलोड (.pptx)",
+        reportTitle: "साप्ताहिक मशीनरी अहवाल", enterPinTitle: "अ‍ॅडमिन पिन टाका", cancelBtn: "रद्द", unlockBtn: "उघडा",
+        changePinTitle: "नवीन अ‍ॅडमिन पिन", saveBtn: "जतन करा"
+      }
+    };
+
+    let currentLang = 'en';
+    let isAdmin = false;
+    let entries = [];
+    let photoState = { before: "", after: "" };
+
+    // Initialize
+    document.addEventListener("DOMContentLoaded", () => {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("inpDate").value = today;
+      document.getElementById("repFrom").value = "2026-12-28";
+      document.getElementById("repTo").value = "2027-01-03";
+
+      populateDropdowns();
+      loadLocal();
+      addTimeSlot();
+      fetchEntries();
+    });
+
+    function populateDropdowns() {
+      const mSel = document.getElementById("inpMachine");
+      MACHINES.forEach(m => {
+        const o = document.createElement("option");
+        o.value = m; o.textContent = m;
+        mSel.appendChild(o);
+      });
+      const oSel = document.getElementById("inpOperator");
+      OPERATORS.forEach(op => {
+        const o = document.createElement("option");
+        o.value = op; o.textContent = op;
+        oSel.appendChild(o);
+      });
+      populateWorkTypes();
+    }
+
+    function populateWorkTypes() {
+      const wSel = document.getElementById("inpWorkType");
+      const current = wSel.value;
+      wSel.innerHTML = `<option value="">-- ${currentLang === 'mr' ? 'कामाचा प्रकार निवडा' : 'Select Work Type'} --</option>`;
+      WORK_TYPES.forEach(w => {
+        const o = document.createElement("option");
+        o.value = w.code;
+        o.textContent = currentLang === 'mr' ? w.mr : w.en;
+        wSel.appendChild(o);
+      });
+      wSel.value = current;
+      onWorkTypeChange();
+    }
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.getElementById("langEn").className = lang === 'en' ? "px-2.5 py-1.5 bg-amber-600 text-white" : "px-2.5 py-1.5 bg-slate-700 text-slate-200";
+      document.getElementById("langMr").className = lang === 'mr' ? "px-2.5 py-1.5 bg-amber-600 text-white" : "px-2.5 py-1.5 bg-slate-700 text-slate-200";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      populateWorkTypes();
+      renderAllEntries();
+      if (isAdmin) renderReport();
+    }
+
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById("syncStatusDot");
+      const lbl = document.getElementById("syncStatusText");
+      lbl.textContent = text;
+      dot.className = "inline-block w-2 h-2 rounded-full " + (
+        state === 'ok' ? 'bg-emerald-400' : state === 'busy' ? 'bg-amber-400 animate-pulse' : 'bg-red-400'
+      );
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = `fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold text-white max-w-sm text-center no-print ${isError ? 'bg-red-600' : 'bg-slate-800'}`;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3000);
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) entries = JSON.parse(raw);
+      } catch (e) { entries = []; }
+      updateBadge();
+      renderAllEntries();
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      updateBadge();
+    }
+
+    function updateBadge() {
+      document.getElementById("entryCountBadge").textContent = entries.length;
+    }
+
+    async function fetchEntries() {
+      setSyncStatus('busy', 'Syncing...');
+      try {
+        const res = await fetch(WEB_APP_URL);
+        const data = await res.json();
+        if (data.status === 'ok' && Array.isArray(data.entries)) {
+          entries = data.entries.map(e => ({
+            ...e,
+            date: normalizeDate(e.date),
+            slots: Array.isArray(e.slots) ? e.slots : []
+          }));
+          saveLocal();
+          renderAllEntries();
+          if (isAdmin) renderReport();
+          onMachineChange();
+          setSyncStatus('ok', 'Synced');
+        } else {
+          setSyncStatus('err', 'Sync error');
+        }
+      } catch (err) {
+        setSyncStatus('err', 'Offline (Local cache)');
+      }
+    }
+
+    function normalizeDate(d) {
+      if (!d) return "";
+      const s = String(d);
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
+      return s;
+    }
+
+    function getLastMeterForMachine(machine, excludeId = "") {
+      let latest = null;
+      const filtered = entries.filter(e => e.machine === machine && e.id !== excludeId);
+      filtered.sort((a, b) => (a.date > b.date ? 1 : -1));
+      filtered.forEach(e => {
+        (e.slots || []).forEach(s => {
+          const val = parseFloat(s.meterTo);
+          if (!isNaN(val)) latest = val;
+        });
+      });
+      return latest;
+    }
+
+    function onMachineChange() {
+      const m = document.getElementById("inpMachine").value;
+      const hint = document.getElementById("lastMeterHint");
+      const editId = document.getElementById("editEntryId").value;
+      if (!m) { hint.classList.add("hidden"); return; }
+      const last = getLastMeterForMachine(m, editId);
+      if (last !== null) {
+        hint.textContent = (currentLang === 'mr' ? `शेवटचे मीटर रीडिंग: ${last}` : `Last recorded ending meter: ${last}`);
+        hint.classList.remove("hidden");
+        const firstFrom = document.querySelector(".slot-meter-from");
+        if (firstFrom && !firstFrom.value) firstFrom.value = last;
+      } else {
+        hint.classList.add("hidden");
+      }
+    }
+
+    function buildHourOptions(selectedVal) {
+      let html = `<option value="">--</option>`;
+      for (let h = 0; h <= 24; h++) {
+        html += `<option value="${h}" ${String(selectedVal) === String(h) ? 'selected' : ''}>${h}:00</option>`;
+      }
+      return html;
+    }
+
+    function addTimeSlot(data = {}) {
+      const container = document.getElementById("slotsContainer");
+      const idx = container.children.length;
+      let defaultMeterFrom = data.meterFrom ?? "";
+      let defaultTimeFrom = data.timeFrom ?? "";
+
+      if (idx > 0 && !data.meterFrom) {
+        const prevSlot = container.children[idx - 1];
+        const prevMTo = prevSlot.querySelector(".slot-meter-to").value;
+        const prevTTo = prevSlot.querySelector(".slot-time-to").value;
+        if (prevMTo) defaultMeterFrom = prevMTo;
+        if (prevTTo) defaultTimeFrom = prevTTo;
+      } else if (idx === 0 && !data.meterFrom) {
+        const m = document.getElementById("inpMachine").value;
+        const last = m ? getLastMeterForMachine(m, document.getElementById("editEntryId").value) : null;
+        if (last !== null) defaultMeterFrom = last;
+      }
+
+      const div = document.createElement("div");
+      div.className = "bg-white border border-slate-200 rounded-lg p-3 relative slot-row";
+      div.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-500">Slot #${idx + 1}</span>
+          ${idx > 0 ? `<button type="button" onclick="this.closest('.slot-row').remove(); calcSlots();" class="text-xs text-red-600 font-semibold">✕ Remove</button>` : ''}
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600">Time From</label>
+            <select class="slot-time-from w-full border border-slate-300 rounded px-2 py-1.5 text-sm bg-white" onchange="calcSlots()">${buildHourOptions(defaultTimeFrom)}</select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600">Time To</label>
+            <select class="slot-time-to w-full border border-slate-300 rounded px-2 py-1.5 text-sm bg-white" onchange="calcSlots()">${buildHourOptions(data.timeTo ?? '')}</select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600">Meter From</label>
+            <input type="number" step="0.1" value="${defaultMeterFrom}" class="slot-meter-from w-full border border-slate-300 rounded px-2 py-1.5 text-sm" oninput="calcSlots()" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600">Meter To</label>
+            <input type="number" step="0.1" value="${data.meterTo ?? ''}" class="slot-meter-to w-full border border-slate-300 rounded px-2 py-1.5 text-sm" oninput="calcSlots()" />
+          </div>
+          <div class="col-span-2 sm:col-span-1 flex sm:flex-col justify-between items-center sm:items-end bg-slate-50 px-2 py-1 rounded">
+            <span class="text-[11px] font-semibold text-slate-500">Hours</span>
+            <span class="slot-hours font-bold text-slate-900 text-sm">0.0</span>
+          </div>
+        </div>
+      `;
+      container.appendChild(div);
+      calcSlots();
+    }
+
+    function calcSlots() {
+      const rows = Array.from(document.querySelectorAll(".slot-row"));
+      let total = 0;
+      const errors = [];
+      const m = document.getElementById("inpMachine").value;
+      const editId = document.getElementById("editEntryId").value;
+      const lastSaved = m ? getLastMeterForMachine(m, editId) : null;
+
+      rows.forEach((row, i) => {
+        const tf = parseFloat(row.querySelector(".slot-time-from").value);
+        const tt = parseFloat(row.querySelector(".slot-time-to").value);
+        const mf = parseFloat(row.querySelector(".slot-meter-from").value);
+        const mt = parseFloat(row.querySelector(".slot-meter-to").value);
+        const hrsEl = row.querySelector(".slot-hours");
+
+        let mDiff = (!isNaN(mf) && !isNaN(mt)) ? +(mt - mf).toFixed(2) : null;
+        let tDiff = (!isNaN(tf) && !isNaN(tt)) ? +(tt - tf).toFixed(2) : null;
+
+        if (mDiff !== null) {
+          hrsEl.textContent = mDiff.toFixed(1);
+          total += mDiff;
+        } else {
+          hrsEl.textContent = "0.0";
+        }
+
+        if (tDiff !== null && tDiff <= 0) errors.push(`Slot #${i+1}: Time To must be greater than Time From.`);
+        if (mDiff !== null && mDiff < 0) errors.push(`Slot #${i+1}: Meter To cannot be less than Meter From.`);
+        if (mDiff !== null && tDiff !== null && Math.abs(mDiff - tDiff) > 0.01) {
+          errors.push(`Slot #${i+1}: Meter diff (${mDiff}) must equal Time diff (${tDiff}).`);
+        }
+        if (i === 0 && lastSaved !== null && !isNaN(mf) && Math.abs(mf - lastSaved) > 0.01) {
+          errors.push(`Slot #1: Starting meter (${mf}) does not match last saved meter (${lastSaved}).`);
+        }
+        if (i > 0) {
+          const prevMt = parseFloat(rows[i-1].querySelector(".slot-meter-to").value);
+          if (!isNaN(prevMt) && !isNaN(mf) && Math.abs(mf - prevMt) > 0.01) {
+            errors.push(`Slot #${i+1}: Starting meter (${mf}) must match Slot #${i} ending meter (${prevMt}).`);
+          }
+        }
+      });
+
+      document.getElementById("dailyTotalDisplay").textContent = `${total.toFixed(1)} hrs`;
+      const errBox = document.getElementById("validationErrorBox");
+      if (errors.length) {
+        errBox.innerHTML = errors.map(e => `• ${e}`).join("<br>");
+        errBox.classList.remove("hidden");
+      } else {
+        errBox.classList.add("hidden");
+      }
+      return errors.length === 0;
+    }
+
+    function onWorkTypeChange() {
+      const code = document.getElementById("inpWorkType").value;
+      const wrap = document.getElementById("workDetailWrap");
+      const note = document.getElementById("workTypeNoQtyNote");
+      const lbl = document.getElementById("lblWorkDetail");
+      const w = WORK_TYPES.find(x => x.code === code);
+      if (!w) {
+        wrap.classList.add("hidden"); note.classList.add("hidden"); return;
+      }
+      if (w.code === "4") {
+        wrap.classList.add("hidden"); note.classList.remove("hidden");
+        document.getElementById("inpWorkDetail").value = "";
+      } else {
+        note.classList.add("hidden"); wrap.classList.remove("hidden");
+        lbl.textContent = currentLang === 'mr' ? w.unitMr : w.unitEn;
+      }
+    }
+
+    function handlePhotoUpload(event, kind) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const MAX = 1024;
+          let w = img.width, h = img.height;
+          if (w > MAX) { h = Math.round(h * (MAX / w)); w = MAX; }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+          photoState[kind] = dataUrl;
+          document.getElementById(kind === 'before' ? "previewBefore" : "previewAfter").src = dataUrl;
+          document.getElementById(kind === 'before' ? "previewBeforeWrap" : "previewAfterWrap").classList.remove("hidden");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhoto(kind) {
+      photoState[kind] = "";
+      document.getElementById(kind === 'before' ? "inpBeforePhoto" : "inpAfterPhoto").value = "";
+      document.getElementById(kind === 'before' ? "previewBeforeWrap" : "previewAfterWrap").classList.add("hidden");
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+      if (!calcSlots()) {
+        showToast("Please fix meter/time errors before submitting.", true);
+        return;
+      }
+
+      const rows = Array.from(document.querySelectorAll(".slot-row"));
+      const slots = rows.map(r => {
+        const mf = parseFloat(r.querySelector(".slot-meter-from").value) || 0;
+        const mt = parseFloat(r.querySelector(".slot-meter-to").value) || 0;
+        return {
+          timeFrom: r.querySelector(".slot-time-from").value,
+          timeTo: r.querySelector(".slot-time-to").value,
+          meterFrom: mf,
+          meterTo: mt,
+          totalHours: +(mt - mf).toFixed(2)
+        };
+      });
+
+      const editId = document.getElementById("editEntryId").value;
+      const payload = {
+        action: "save",
+        id: editId || ("LOG-" + Date.now()),
+        date: document.getElementById("inpDate").value,
+        machine: document.getElementById("inpMachine").value,
+        operator: document.getElementById("inpOperator").value,
+        site: document.getElementById("inpSite").value.trim(),
+        slots,
+        fuelQty: document.getElementById("inpFuelQty").value,
+        refuelMeter: document.getElementById("inpRefuelMeter").value,
+        workType: document.getElementById("inpWorkType").value,
+        workDetail: document.getElementById("inpWorkDetail").value,
+        beforePhoto: photoState.before,
+        afterPhoto: photoState.after,
+        validated: false
+      };
+
+      const btn = document.getElementById("btnSubmit");
+      btn.disabled = true;
+      btn.textContent = "Saving to cloud...";
+      setSyncStatus('busy', 'Saving...');
+
+      try {
+        const res = await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.status === "ok") {
+          payload.beforePhoto = data.beforeUrl || payload.beforePhoto;
+          payload.afterPhoto = data.afterUrl || payload.afterPhoto;
+          const idx = entries.findIndex(x => x.id === payload.id);
+          if (idx >= 0) entries[idx] = payload;
+          else entries.unshift(payload);
+          saveLocal();
+          setSyncStatus('ok', 'Synced');
+          showToast(editId ? "Entry updated & synced!" : "Entry saved to Google Sheet!");
+          resetForm();
+          renderAllEntries();
+          if (isAdmin) renderReport();
+        } else {
+          showToast(data.msg || "Server rejected entry", true);
+          setSyncStatus('err', 'Save error');
+        }
+      } catch (err) {
+        // Offline fallback save
+        const idx = entries.findIndex(x => x.id === payload.id);
+        if (idx >= 0) entries[idx] = payload;
+        else entries.unshift(payload);
+        saveLocal();
+        setSyncStatus('err', 'Saved locally (offline)');
+        showToast("Saved locally. Will sync when online.", true);
+        resetForm();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = I18N[currentLang].submitBtn;
+      }
+    }
+
+    function resetForm() {
+      document.getElementById("logForm").reset();
+      document.getElementById("editEntryId").value = "";
+      document.getElementById("inpDate").value = new Date().toISOString().split("T")[0];
+      document.getElementById("formTitle").textContent = I18N[currentLang].formTitleNew;
+      document.getElementById("btnCancelEdit").classList.add("hidden");
+      document.getElementById("slotsContainer").innerHTML = "";
+      document.getElementById("lastMeterHint").classList.add("hidden");
+      clearPhoto('before'); clearPhoto('after');
+      onWorkTypeChange();
+      addTimeSlot();
+    }
+
+    function editEntry(id) {
+      const e = entries.find(x => x.id === id);
+      if (!e) return;
+      if (e.validated && !isAdmin) { showToast("Locked entry cannot be edited.", true); return; }
+      switchTab('entry');
+      document.getElementById("editEntryId").value = e.id;
+      document.getElementById("formTitle").textContent = I18N[currentLang].formTitleEdit;
+      document.getElementById("btnCancelEdit").classList.remove("hidden");
+      document.getElementById("inpDate").value = e.date;
+      document.getElementById("inpMachine").value = e.machine;
+      document.getElementById("inpOperator").value = e.operator;
+      document.getElementById("inpSite").value = e.site;
+      document.getElementById("inpFuelQty").value = e.fuelQty || "";
+      document.getElementById("inpRefuelMeter").value = e.refuelMeter || "";
+      document.getElementById("inpWorkType").value = e.workType || "";
+      onWorkTypeChange();
+      document.getElementById("inpWorkDetail").value = e.workDetail || "";
+      document.getElementById("slotsContainer").innerHTML = "";
+      (e.slots || []).forEach(s => addTimeSlot(s));
+      if (e.beforePhoto) {
+        photoState.before = e.beforePhoto;
+        document.getElementById("previewBefore").src = e.beforePhoto;
+        document.getElementById("previewBeforeWrap").classList.remove("hidden");
+      } else clearPhoto('before');
+      if (e.afterPhoto) {
+        photoState.after = e.afterPhoto;
+        document.getElementById("previewAfter").src = e.afterPhoto;
+        document.getElementById("previewAfterWrap").classList.remove("hidden");
+      } else clearPhoto('after');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteEntry(id) {
+      const e = entries.find(x => x.id === id);
+      if (!e) return;
+      if (e.validated) { showToast("Locked entry cannot be deleted.", true); return; }
+      if (!confirm("Delete this entry?")) return;
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "delete", id })
+        });
+      } catch (err) {}
+      entries = entries.filter(x => x.id !== id);
+      saveLocal();
+      renderAllEntries();
+      if (isAdmin) renderReport();
+      showToast("Entry deleted");
+    }
+
+    async function toggleValidate(id, val) {
+      setSyncStatus('busy', 'Updating lock...');
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "validate", ids: [id], validated: val })
+        });
+        const e = entries.find(x => x.id === id);
+        if (e) e.validated = val;
+        saveLocal();
+        renderAllEntries();
+        renderReport();
+        setSyncStatus('ok', 'Synced');
+        showToast(val ? "Entry Locked (Validated)" : "Entry Unlocked");
+      } catch (err) {
+        setSyncStatus('err', 'Failed');
+        showToast("Could not update lock status", true);
+      }
+    }
+
+    async function validateAllInRange() {
+      const list = getFilteredReportEntries();
+      if (!list.length) { showToast("No entries in range", true); return; }
+      const ids = list.map(e => e.id);
+      setSyncStatus('busy', 'Locking...');
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "validate", ids, validated: true })
+        });
+        entries.forEach(e => { if (ids.includes(e.id)) e.validated = true; });
+        saveLocal();
+        renderAllEntries();
+        renderReport();
+        setSyncStatus('ok', 'Synced');
+        showToast(`Locked ${ids.length} entries!`);
+      } catch (err) {
+        showToast("Failed to validate range", true);
+      }
+    }
+
+    function clearFilters() {
+      document.getElementById("filterSearch").value = "";
+      document.getElementById("filterDate").value = "";
+      renderAllEntries();
+    }
+
+    function renderAllEntries() {
+      const wrap = document.getElementById("allEntriesList");
+      const q = (document.getElementById("filterSearch").value || "").toLowerCase();
+      const d = document.getElementById("filterDate").value;
+      const filtered = entries.filter(e => {
+        if (d && e.date !== d) return false;
+        if (q && !(e.site + " " + e.machine + " " + e.operator).toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => (a.date < b.date ? 1 : -1));
+
+      if (!filtered.length) {
+        wrap.innerHTML = `<div class="bg-white rounded-xl p-6 text-center text-slate-500 text-sm border border-slate-200">No entries found.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = filtered.map(e => {
+        const w = WORK_TYPES.find(x => x.code === String(e.workType));
+        const wText = w ? (currentLang === 'mr' ? w.mr : w.en) : "-";
+        const wQty = (e.workDetail && w && w.unitShort) ? `${e.workDetail} ${w.unitShort}` : "";
+        const totHrs = (e.slots || []).reduce((a, s) => a + (parseFloat(s.totalHours) || 0), 0).toFixed(1);
+        const canEdit = isAdmin || !e.validated;
+
+        return `
+          <div class="bg-white rounded-xl shadow-sm border ${e.validated ? 'border-emerald-300' : 'border-slate-200'} p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold bg-slate-800 text-white px-2 py-0.5 rounded">${e.date}</span>
+                  ${e.validated ? `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">🔒 Validated</span>` : `<span class="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Pending</span>`}
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 mt-1">${e.machine}</h3>
+                <p class="text-xs text-slate-600">${e.operator} • <strong>${e.site}</strong></p>
+              </div>
+              <div class="text-right">
+                <div class="text-base font-bold text-slate-900">${totHrs} hrs</div>
+                <div class="text-[11px] text-slate-500">${(e.slots || []).length} slot(s)</div>
+              </div>
+            </div>
+
+            <div class="text-xs bg-slate-50 rounded-lg p-2 space-y-1 border border-slate-100">
+              ${(e.slots || []).map(s => `<div>• ${s.timeFrom}:00–${s.timeTo}:00 | Meter: ${s.meterFrom} → ${s.meterTo} (${s.totalHours}h)</div>`).join("")}
+              ${e.fuelQty ? `<div class="pt-1 border-t border-slate-200">⛽ Fuel: <strong>${e.fuelQty} L</strong> ${e.refuelMeter ? `(at meter ${e.refuelMeter})` : ''}</div>` : ''}
+              ${w ? `<div>🛠️ ${wText} ${wQty ? `— <strong>${wQty}</strong>` : ''}</div>` : ''}
+            </div>
+
+            ${(e.beforePhoto || e.afterPhoto) ? `
+              <div class="flex gap-2 pt-1">
+                ${e.beforePhoto ? `<img src="${e.beforePhoto}" onclick="openLightbox('${e.beforePhoto}')" class="w-20 h-16 object-cover rounded border border-slate-300 cursor-pointer" title="Before" />` : ''}
+                ${e.afterPhoto ? `<img src="${e.afterPhoto}" onclick="openLightbox('${e.afterPhoto}')" class="w-20 h-16 object-cover rounded border border-slate-300 cursor-pointer" title="After" />` : ''}
+              </div>` : ''}
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              ${canEdit ? `<button onclick="editEntry('${e.id}')" class="text-xs font-semibold text-blue-700 hover:underline px-2 py-1">Edit</button>` : ''}
+              ${!e.validated ? `<button onclick="deleteEntry('${e.id}')" class="text-xs font-semibold text-red-600 hover:underline px-2 py-1">Delete</button>` : ''}
+              ${isAdmin ? `
+                <button onclick="toggleValidate('${e.id}', ${!e.validated})"
+                  class="text-xs font-bold px-2.5 py-1 rounded ${e.validated ? 'bg-slate-200 text-slate-800' : 'bg-emerald-600 text-white'}">
+                  ${e.validated ? 'Unlock' : '🔒 Validate'}
+                </button>` : ''}
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function openLightbox(src) {
+      document.getElementById("lightboxImg").src = src;
+      document.getElementById("lightboxModal").classList.remove("hidden");
+    }
+
+    function getFilteredReportEntries() {
+      const f = document.getElementById("repFrom").value;
+      const t = document.getElementById("repTo").value;
+      return entries.filter(e => {
+        if (f && e.date < f) return false;
+        if (t && e.date > t) return false;
+        return true;
+      }).sort((a, b) => (a.date > b.date ? 1 : -1));
+    }
+
+    function showAllReportDates() {
+      document.getElementById("repFrom").value = "";
+      document.getElementById("repTo").value = "";
+      renderReport();
+    }
+
+    function renderReport() {
+      const f = document.getElementById("repFrom").value || "All";
+      const t = document.getElementById("repTo").value || "All";
+      document.getElementById("reportRangeLabel").textContent = `Date Range: ${f} to ${t}`;
+      const list = getFilteredReportEntries();
+      const wrap = document.getElementById("reportTableWrap");
+
+      let html = "";
+      MACHINES.forEach((m, mIdx) => {
+        const mEntries = list.filter(e => e.machine === m);
+        let mTotal = 0;
+        html += `<div class="mb-6 break-inside-avoid">
+          <table class="w-full text-xs border-collapse border border-slate-400">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="border border-slate-400 px-1.5 py-1">Sr</th>
+                <th class="border border-slate-400 px-1.5 py-1 text-left">Machine Name</th>
+                <th class="border border-slate-400 px-1.5 py-1 text-left">Operator</th>
+                <th class="border border-slate-400 px-1.5 py-1 text-left">Site</th>
+                <th class="border border-slate-400 px-1.5 py-1">Date</th>
+                <th class="border border-slate-400 px-1.5 py-1">From</th>
+                <th class="border border-slate-400 px-1.5 py-1">To</th>
+                <th class="border border-slate-400 px-1.5 py-1">Mtr From</th>
+                <th class="border border-slate-400 px-1.5 py-1">Mtr To</th>
+                <th class="border border-slate-400 px-1.5 py-1">Hrs</th>
+                <th class="border border-slate-400 px-1.5 py-1">Fuel (L)</th>
+                <th class="border border-slate-400 px-1.5 py-1">Refuel Mtr</th>
+                <th class="border border-slate-400 px-1.5 py-1 text-left">Work Type</th>
+                <th class="border border-slate-400 px-1.5 py-1">Work Qty</th>
+              </tr>
+            </thead><tbody>`;
+
+        if (!mEntries.length) {
+          html += `<tr><td class="border border-slate-300 px-2 py-1 text-center">${mIdx+1}</td><td class="border border-slate-300 px-2 py-1 font-semibold">${m}</td><td colspan="12" class="border border-slate-300 px-2 py-1 text-slate-400 italic">No entries in selected date range</td></tr>`;
+        } else {
+          mEntries.forEach((e, eIdx) => {
+            const slots = e.slots && e.slots.length ? e.slots : [{ timeFrom: "", timeTo: "", meterFrom: "", meterTo: "", totalHours: 0 }];
+            const rs = slots.length;
+            const w = WORK_TYPES.find(x => x.code === String(e.workType));
+            const wText = w ? (currentLang === 'mr' ? w.mr : w.en) : "";
+            const wQty = (e.workDetail && w && w.unitShort) ? `${e.workDetail} ${w.unitShort}` : "";
+
+            slots.forEach((s, sIdx) => {
+              mTotal += parseFloat(s.totalHours) || 0;
+              html += `<tr>`;
+              if (sIdx === 0) {
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 text-center align-top">${eIdx === 0 ? mIdx+1 : ''}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 font-semibold align-top">${eIdx === 0 ? m : ''}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 align-top">${e.operator}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 align-top">${e.site}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 text-center align-top whitespace-nowrap">${e.date}</td>`;
+              }
+              html += `<td class="border border-slate-300 px-1.5 py-1 text-center">${s.timeFrom}</td>`;
+              html += `<td class="border border-slate-300 px-1.5 py-1 text-center">${s.timeTo}</td>`;
+              html += `<td class="border border-slate-300 px-1.5 py-1 text-right">${s.meterFrom}</td>`;
+              html += `<td class="border border-slate-300 px-1.5 py-1 text-right">${s.meterTo}</td>`;
+              html += `<td class="border border-slate-300 px-1.5 py-1 text-right font-semibold">${s.totalHours}</td>`;
+              if (sIdx === 0) {
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 text-right align-top">${e.fuelQty || ''}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 text-right align-top">${e.refuelMeter || ''}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 align-top">${wText}</td>`;
+                html += `<td rowspan="${rs}" class="border border-slate-300 px-1.5 py-1 text-center align-top whitespace-nowrap">${wQty}</td>`;
+              }
+              html += `</tr>`;
+            });
+          });
+          html += `<tr class="bg-slate-100 font-bold"><td colspan="9" class="border border-slate-300 px-2 py-1 text-right">Weekly Total Hours:</td><td class="border border-slate-300 px-2 py-1 text-right">${mTotal.toFixed(1)}</td><td colspan="4" class="border border-slate-300"></td></tr>`;
+        }
+        html += `</tbody></table></div>`;
+      });
+      wrap.innerHTML = html;
+    }
+
+    function exportCSV() {
+      const list = getFilteredReportEntries();
+      const headers = ["Machine Name", "Operator", "Site", "Date", "Time From", "Time To", "Meter From", "Meter To", "Total Hours", "Fuel Qty (L)", "Refuel Meter", "Work Type", "Work Qty", "Validated"];
+      const rows = [headers];
+      list.forEach(e => {
+        const slots = e.slots && e.slots.length ? e.slots : [{ timeFrom: "", timeTo: "", meterFrom: "", meterTo: "", totalHours: "" }];
+        const w = WORK_TYPES.find(x => x.code === String(e.workType));
+        const wText = w ? (currentLang === 'mr' ? w.mr : w.en) : "";
+        const wQty = (e.workDetail && w && w.unitShort) ? `${e.workDetail} ${w.unitShort}` : "";
+        slots.forEach((s, i) => {
+          rows.push([
+            i === 0 ? e.machine : "",
+            i === 0 ? e.operator : "",
+            i === 0 ? e.site : "",
+            i === 0 ? e.date : "",
+            s.timeFrom, s.timeTo, s.meterFrom, s.meterTo, s.totalHours,
+            i === 0 ? (e.fuelQty || "") : "",
+            i === 0 ? (e.refuelMeter || "") : "",
+            i === 0 ? wText : "",
+            i === 0 ? wQty : "",
+            i === 0 ? (e.validated ? "YES" : "NO") : ""
+          ]);
+        });
+      });
+      const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `SiteLog_Report_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    async function downloadPhotoPPT() {
+      const list = getFilteredReportEntries().filter(e => e.beforePhoto || e.afterPhoto);
+      if (!list.length) {
+        showToast("No photos found in selected date range.", true);
+        return;
+      }
+      const pptx = new PptxGenJS();
+      pptx.layout = "LAYOUT_16x9";
+
+      // Cover Slide
+      const cover = pptx.addSlide();
+      cover.background = { color: "1E293B" };
+      cover.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.25, h: 5.625, fill: { color: "D97706" } });
+      cover.addText("Site Work Photo Report", { x: 0.8, y: 1.8, w: 8.4, h: 0.9, fontSize: 36, bold: true, color: "FFFFFF" });
+      cover.addText("Before & After Construction Work Photos", { x: 0.8, y: 2.7, w: 8.4, h: 0.5, fontSize: 18, color: "F59E0B" });
+      cover.addText(`Total Site Slides: ${list.length}`, { x: 0.8, y: 3.6, w: 8.4, h: 0.4, fontSize: 14, color: "CBD5E1" });
+
+      list.forEach(e => {
+        const s = pptx.addSlide();
+        s.background = { color: "F8FAFC" };
+        s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.85, fill: { color: "1E293B" } });
+        s.addText(`${e.site}  |  ${e.date}`, { x: 0.4, y: 0.12, w: 9.2, h: 0.35, fontSize: 20, bold: true, color: "FFFFFF" });
+        s.addText(`${e.machine} — Operator: ${e.operator}`, { x: 0.4, y: 0.48, w: 9.2, h: 0.28, fontSize: 12, color: "E2E8F0" });
+
+        // Before
+        s.addText("BEFORE WORK / कामापूर्वी", { x: 0.4, y: 1.05, w: 4.4, h: 0.3, fontSize: 12, bold: true, color: "B45309", align: "center" });
+        s.addShape(pptx.ShapeType.rect, { x: 0.4, y: 1.4, w: 4.4, h: 3.6, fill: { color: "FFFFFF" }, line: { color: "CBD5E1", pt: 1 } });
+        if (e.beforePhoto && e.beforePhoto.startsWith("data:image")) {
+          s.addImage({ data: e.beforePhoto, x: 0.5, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
+        } else if (e.beforePhoto) {
+          s.addText("Photo link saved in Google Drive:\n" + e.beforePhoto, { x: 0.5, y: 2.5, w: 4.2, h: 1.2, fontSize: 10, color: "2563EB", align: "center" });
+        } else {
+          s.addText("No Before Photo", { x: 0.5, y: 2.8, w: 4.2, h: 0.5, fontSize: 12, color: "94A3B8", align: "center" });
+        }
+
+        // After
+        s.addText("AFTER WORK / कामानंतर", { x: 5.2, y: 1.05, w: 4.4, h: 0.3, fontSize: 12, bold: true, color: "166534", align: "center" });
+        s.addShape(pptx.ShapeType.rect, { x: 5.2, y: 1.4, w: 4.4, h: 3.6, fill: { color: "FFFFFF" }, line: { color: "CBD5E1", pt: 1 } });
+        if (e.afterPhoto && e.afterPhoto.startsWith("data:image")) {
+          s.addImage({ data: e.afterPhoto, x: 5.3, y: 1.5, w: 4.2, h: 3.4, sizing: { type: "contain", w: 4.2, h: 3.4 } });
+        } else if (e.afterPhoto) {
+          s.addText("Photo link saved in Google Drive:\n" + e.afterPhoto, { x: 5.3, y: 2.5, w: 4.2, h: 1.2, fontSize: 10, color: "2563EB", align: "center" });
+        } else {
+          s.addText("No After Photo", { x: 5.3, y: 2.8, w: 4.2, h: 0.5, fontSize: 12, color: "94A3B8", align: "center" });
+        }
+      });
+
+      pptx.writeFile({ fileName: `SiteLog_Photos_${new Date().toISOString().slice(0,10)}.pptx` });
+      showToast("Photo PPT downloaded!");
+    }
+
+    // Tabs & Admin RBAC
+    function switchTab(tab) {
+      ["entry", "all", "report"].forEach(t => {
+        document.getElementById("view" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          btn.classList.add("border-amber-500", "text-amber-400");
+          btn.classList.remove("border-transparent", "text-slate-300");
+        } else {
+          btn.classList.remove("border-amber-500", "text-amber-400");
+          btn.classList.add("border-transparent", "text-slate-300");
+        }
+      });
+      if (tab === 'all') renderAllEntries();
+      if (tab === 'report' && isAdmin) renderReport();
+    }
+
+    function handleRoleButton() {
+      if (isAdmin) { logoutAdmin(); return; }
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinError").classList.add("hidden");
+      document.getElementById("pinModal").classList.remove("hidden");
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.add("hidden");
+    }
+
+    function verifyPin() {
+      const saved = localStorage.getItem(PIN_KEY) || "1234";
+      const val = document.getElementById("pinInput").value;
+      if (val === saved) {
+        isAdmin = true;
+        closePinModal();
+        document.getElementById("roleIcon").textContent = "🛡️";
+        document.getElementById("roleLabel").textContent = "Admin";
+        document.getElementById("tabReport").classList.remove("hidden");
+        document.getElementById("adminBar").classList.remove("hidden");
+        renderAllEntries();
+        showToast("Admin Mode Unlocked");
+      } else {
+        const err = document.getElementById("pinError");
+        err.textContent = "Incorrect PIN";
+        err.classList.remove("hidden");
+      }
+    }
+
+    function logoutAdmin() {
+      isAdmin = false;
+      document.getElementById("roleIcon").textContent = "👷";
+      document.getElementById("roleLabel").textContent = "Operator";
+      document.getElementById("tabReport").classList.add("hidden");
+      document.getElementById("adminBar").classList.add("hidden");
+      switchTab('entry');
+      renderAllEntries();
+    }
+
+    function openChangePinModal() {
+      document.getElementById("newPinInput").value = "";
+      document.getElementById("changePinModal").classList.remove("hidden");
+    }
+
+    function saveNewPin() {
+      const p = document.getElementById("newPinInput").value.trim();
+      if (!/^\d{4}$/.test(p)) { showToast("PIN must be 4 digits", true); return; }
+      localStorage.setItem(PIN_KEY, p);
+      document.getElementById("changePinModal").classList.add("hidden");
+      showToast("Admin PIN updated!");
+    }
+  </script>
+</body>
+</html>
